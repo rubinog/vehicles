@@ -9,6 +9,6 @@ services:
     restart: unless-stopped
     labels:
       # Esclude il container dagli aggiornamenti automatici di Watchtower:
-      # l'immagine è costruita in locale (build: .), quindi non esiste
+      # utile se l'immagine è costruita in locale (build: .), quindi non esiste
       # un'immagine remota da cui aggiornarla.
       - "com.centurylinklabs.watchtower.enable=false"
