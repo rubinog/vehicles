@@ -29,7 +29,6 @@ button.g:hover{color:var(--ink)}
 .chip{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
 .chip.on{background:var(--accent);color:var(--on)}
 .chip.sold:not(.on){opacity:.6}
-.chip .cnt{opacity:.7;font-weight:500;margin-left:4px}
 .vlist{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;background:none;color:inherit;border-radius:0;padding:14px 0;border-top:1px solid var(--line);font-weight:400}
 .vlist:first-of-type{border-top:0}
 .vlist b{font-size:1.05rem}
@@ -89,6 +88,7 @@ button.g:hover{color:var(--ink)}
 .row{display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0;padding-top:0}
 .row:last-child{padding-bottom:0}
+.vt{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:999px;font-size:.75rem;font-weight:600;vertical-align:2px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .n{font-size:1.5rem;font-weight:800;letter-spacing:-.03em;line-height:1}
 .n small{display:block;font-size:.75rem;font-weight:500;color:var(--mute);letter-spacing:0;margin-top:4px}
 .late .n{color:var(--late)}.soon .n{color:var(--soon)}
@@ -174,7 +174,7 @@ async function load(){
 }
 function form(title,fields,vals,ok,after){
   const d=$('#dlg');
-  d.innerHTML=`<form method="dialog"><h3>${title}</h3>${fields.map(f=>`<label>${f.l}${f.o?`<select name="${f.n}">${f.o.map(o=>`<option ${vals[f.n]==o?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${f.n}" type="${f.t||'text'}" value="${esc(vals[f.n])}" ${f.r?'required':''} ${f.t=='number'?'step="any" min="0"':''} ${f.t=='file'?'multiple accept=".pdf,image/jpeg,image/png,image/webp"':''} ${f.dl?`list="dl_${f.n}" autocomplete="off"`:''}>${f.dl?`<datalist id="dl_${f.n}">${f.dl.map(o=>`<option value="${esc(o[0])}" label="${esc(o[1])}">`).join('')}</datalist>`:''}`}</label>`).join('')}<div class="act"><button value="x" class="g" formnovalidate>Annulla</button><button value="ok">Salva</button></div></form>`;
+  d.innerHTML=`<form method="dialog"><h3>${title}</h3>${fields.map(f=>`<label>${f.l}${f.o?`<select name="${f.n}">${f.o.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${vals[f.n]==val?'selected':''}>${esc(lab)}</option>`}).join('')}</select>`:`<input name="${f.n}" type="${f.t||'text'}" value="${esc(vals[f.n])}" ${f.r?'required':''} ${f.t=='number'?'step="any" min="0"':''} ${f.t=='file'?'multiple accept=".pdf,image/jpeg,image/png,image/webp"':''} ${f.dl?`list="dl_${f.n}" autocomplete="off"`:''}>${f.dl?`<datalist id="dl_${f.n}">${f.dl.map(o=>`<option value="${esc(o[0])}" label="${esc(o[1])}">`).join('')}</datalist>`:''}`}</label>`).join('')}<div class="act"><button value="x" class="g" formnovalidate>Annulla</button><button value="ok">Salva</button></div></form>`;
   const f=d.querySelector('form');
   f.onsubmit=e=>{if(e.submitter.value==='ok'){const fl=[...(f.elements.files?.files||[])].filter(x=>x.size),o=Object.fromEntries(new FormData(f));delete o.files;ok(o,fl)}};
   after&&after(f);
@@ -183,10 +183,11 @@ function form(title,fields,vals,ok,after){
 const plateTag=p=>{const t=String(p).toUpperCase().replace(/\s+/g,' ').trim(),m=t.replace(/[\s·-]/g,'').match(/^([A-Z]{2})(\d{3}[A-Z]{2})$/);return `<span class="tg"><span>${m?`${m[1]} ${m[2]}`:esc(t)}</span></span>`};
 const vForm=(v={})=>form(v.id?'Modifica veicolo':'Nuovo veicolo',[{n:'name',l:'Nome (es. Panda)',r:1},{n:'plate',l:'Targa'},{n:'purchase_date',l:'Data di acquisto',t:'date'},{n:'sale_date',l:'Data di vendita (se venduto)',t:'date'},{n:'notes',l:'Note'}],v,async o=>{
   if(v.id)await api('PUT','vehicles/'+v.id,o);else{S.cur=(await api('POST','vehicles',o)).id;S.sl=false}load()});
-const dForm=(x={})=>form(x.id?'Modifica scadenza':'Nuova scadenza',[{n:'type',l:'Tipo',o:DT},{n:'due_date',l:'Scade il',t:'date',r:1},{n:'repeat_months',l:'Si ripete ogni (mesi, vuoto = una tantum)',t:'number'},{n:'notes',l:'Note'},{n:'place',l:'Compagnia o officina (facoltativo)',dl:placeDL()},{n:'files',l:'Allega PDF o foto (facoltativo)',t:'file'}],
-  x.id?{...x,place:pName(x.place_id)}:{repeat_months:12,due_date:today()},async (o,fl)=>{o.vehicle_id=S.cur;o.place_id=await placeId(o.place,o.type);delete o.place;let id=x.id;
+const dForm=(x={})=>{const act=S.v.filter(v=>!sold(v)),dv=act.find(v=>v.id==S.cur)?.id??act[0]?.id;
+  return form(x.id?'Modifica scadenza':'Nuova scadenza',[...(!x.id&&act.length>1?[{n:'vehicle_id',l:'Veicolo',o:act.map(v=>[v.id,v.name])}]:[]),{n:'type',l:'Tipo',o:DT},{n:'due_date',l:'Scade il',t:'date',r:1},{n:'repeat_months',l:'Si ripete ogni (mesi, vuoto = una tantum)',t:'number'},{n:'notes',l:'Note'},{n:'place',l:'Compagnia o officina (facoltativo)',dl:placeDL()},{n:'files',l:'Allega PDF o foto (facoltativo)',t:'file'}],
+  x.id?{...x,place:pName(x.place_id)}:{vehicle_id:dv,repeat_months:12,due_date:today()},async (o,fl)=>{o.vehicle_id=x.id?x.vehicle_id:+(o.vehicle_id||dv);o.place_id=await placeId(o.place,o.type);delete o.place;let id=x.id;
   if(id)await api('PUT','deadlines/'+id,o);else id=(await api('POST','deadlines',o)).id;await up('deadlines',id,fl);load()},
-  f=>{f.type.onchange=()=>f.repeat_months.value=REP[f.type.value];wirePlace(f,()=>f.type.value)});
+  f=>{f.type.onchange=()=>f.repeat_months.value=REP[f.type.value];wirePlace(f,()=>f.type.value)})};
 const rForm=(x={})=>form(x.id?'Modifica intervento':'Nuovo intervento',[{n:'date',l:'Data',t:'date',r:1},{n:'type',l:'Tipo',o:RT},{n:'description',l:'Cosa è stato fatto'},{n:'place',l:'Dove / compagnia (officina, carrozzeria, assicurazione…): scegli dall’elenco o scrivi un nome nuovo',dl:placeDL()},{n:'cost',l:'Costo (€)',t:'number'},{n:'km',l:'Km',t:'number'},{n:'files',l:'Allega fattura (PDF o foto, facoltativo)',t:'file'}],
   x.id?{...x,place:pName(x.place_id)}:{date:today()},async (o,fl)=>{o.vehicle_id=S.cur;o.place_id=await placeId(o.place,o.type);delete o.place;let id=x.id;
   if(id)await api('PUT','records/'+id,o);else id=(await api('POST','records',o)).id;await up('records',id,fl);load()},f=>wirePlace(f,()=>f.type.value));
@@ -262,7 +263,16 @@ function settings(A){
     </div>
   </div>`;
 }
-const dRow=x=>{const n=days(x.due_date),c=n<0?'late':n<=30?'soon':'';return `<div class="row ${c}"><div class="n">${Math.abs(n)}<small>${n<0?'giorni di ritardo':n==0?'oggi':n==1?'giorno':'giorni'}</small></div><div><div class="t">${esc(x.type)}</div><div class="m">${[it(x.due_date),pName(x.place_id),x.notes].filter(Boolean).map(esc).join(' · ')}</div>${att('deadlines',x.id)}</div><div class="acts"><button onclick="renew(find('d',${x.id}))">Rinnova</button><button class="g" onclick="dForm(find('d',${x.id}))">Modifica</button><button class="g" onclick="del('deadlines',${x.id},'Eliminare la scadenza?')">×</button></div></div>`};
+const dRow=(x,withV)=>{const n=days(x.due_date),c=n<0?'late':n<=30?'soon':'';return `<div class="row ${c}"><div class="n">${Math.abs(n)}<small>${n<0?'giorni di ritardo':n==0?'oggi':n==1?'giorno':'giorni'}</small></div><div><div class="t">${esc(x.type)}${withV?`<span class="vt">${esc(find('v',x.vehicle_id)?.name)}</span>`:''}</div><div class="m">${[it(x.due_date),pName(x.place_id),x.notes].filter(Boolean).map(esc).join(' · ')}</div>${att('deadlines',x.id)}</div><div class="acts"><button onclick="renew(find('d',${x.id}))">Rinnova</button><button class="g" onclick="dForm(find('d',${x.id}))">Modifica</button><button class="g" onclick="del('deadlines',${x.id},'Eliminare la scadenza?')">×</button></div></div>`};
+// Dashboard Scadenze: tutte le scadenze dei veicoli attivi, a prescindere dal veicolo selezionato
+function deadDash(act){
+  const ids=new Set(act.map(v=>v.id)),D=S.d.filter(x=>ids.has(x.vehicle_id)).sort((a,b)=>a.due_date.localeCompare(b.due_date));
+  const head=`<div class="sec"><h2>Scadenze</h2>${act.length?'<button onclick="dForm()">Aggiungi scadenza</button>':''}</div>`;
+  if(!act.length)return head+'<div class="card"><h2>Nessun veicolo attivo</h2><p class="m">Le scadenze si seguono solo per i veicoli attivi. Aggiungine uno dalla Panoramica.</p></div>';
+  if(!D.length)return head+'<div class="card"><div class="empty">Nessuna scadenza. Aggiungi bollo, assicurazione, tagliando…</div></div>';
+  const multi=act.length>1,G=[['In ritardo',D.filter(x=>days(x.due_date)<0)],['Prossimi 30 giorni',D.filter(x=>{const n=days(x.due_date);return n>=0&&n<=30})],['Più avanti',D.filter(x=>days(x.due_date)>30)]];
+  return head+G.filter(g=>g[1].length).map(([t,L])=>`<div class="card"><div class="sec"><h2>${t}</h2></div>${L.map(x=>dRow(x,multi)).join('')}</div>`).join('');
+}
 const rRow=x=>`<div class="row"><div class="m">${it(x.date)}</div><div><div class="t">${esc(x.type)}${x.description?' · '+esc(x.description):''}</div><div class="m">${[pName(x.place_id),x.cost&&eur(x.cost),x.km&&(+x.km).toLocaleString('it-IT')+' km'].filter(Boolean).map(esc).join(' · ')}</div>${att('records',x.id)}</div><div class="acts"><button class="g" onclick="rForm(find('r',${x.id}))">Modifica</button><button class="g" onclick="del('records',${x.id},'Eliminare questo intervento?')">×</button></div></div>`;
 function render(){
   nav();const A=$('#app'),pg=S.page||'home';
@@ -270,18 +280,17 @@ function render(){
   $('#fab').hidden=pg!=='home';
   if(!S.v.length){A.innerHTML=`<div class="card"><h2>Nessun veicolo</h2><p class="m">Aggiungi il primo per tenere sotto controllo bollo, assicurazione e manutenzioni.</p><button onclick="vForm()">Aggiungi veicolo</button></div>`;return}
   const act=S.v.filter(x=>!sold(x)),gone=S.v.filter(sold);
+  if(pg==='dead'){A.innerHTML=deadDash(act);return}
   const v=S.sl?null:find('v',S.cur),vs=sold(v),sum=a=>a.reduce((s,x)=>s+(+x.cost||0),0);
-  const chips=`<div class="chips">${act.map(x=>`<button class="chip ${x.id==S.cur&&!S.sl?'on':''}" onclick="S.cur=${x.id};S.sl=false;render()">${esc(x.name)}</button>`).join('')}${gone.length?`<button class="chip sold ${S.sl||vs?'on':''}" onclick="S.sl=true;render()">Venduti<span class="cnt">${gone.length}</span></button>`:''}</div>`;
+  const chips=`<div class="chips">${act.map(x=>`<button class="chip ${x.id==S.cur&&!S.sl?'on':''}" onclick="S.cur=${x.id};S.sl=false;render()">${esc(x.name)}</button>`).join('')}${gone.length?`<button class="chip sold ${S.sl||vs?'on':''}" onclick="S.sl=true;render()">Venduti</button>`:''}</div>`;
   if(S.sl){A.innerHTML=chips+`<div class="sec"><h2>Veicoli venduti</h2></div><div class="card">${gone.sort((a,b)=>b.sale_date.localeCompare(a.sale_date)).map(x=>`<button class="vlist" onclick="S.cur=${x.id};S.sl=false;render()"><b>${esc(x.name)}</b>${x.plate?plateTag(x.plate):'<span></span>'}<span class="m">Venduto il ${it(x.sale_date)}</span></button>`).join('')}</div>`;return}
-  if(!v){A.innerHTML=chips+`<div class="card"><h2>Nessun veicolo attivo</h2><p class="m">I veicoli venduti sono nella sezione «Venduti». Aggiungine uno nuovo con il tasto +.</p></div>`;return}
+  if(!v){A.innerHTML=chips+`<div class="card"><h2>Nessun veicolo attivo</h2><p class="m">${pg=='home'?'I veicoli venduti sono nella sezione «Venduti». Aggiungine uno nuovo con il tasto +.':'I veicoli venduti sono nella sezione «Venduti».'}</p></div>`;return}
   // Le scadenze di un veicolo venduto non vengono più monitorate
   const D=vs?[]:S.d.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>a.due_date.localeCompare(b.due_date));
   const R=S.r.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>b.date.localeCompare(a.date));
   const Y=new Date().getFullYear(),RY=R.filter(x=>x.date.startsWith(Y)),tot=sum(R),yt=sum(RY);
   let body;
-  if(pg==='dead'&&vs)body=`<div class="sec"><h2>Scadenze</h2></div><div class="card"><div class="empty">${esc(v.name)} è stato venduto il ${it(v.sale_date)}: le sue scadenze non sono più monitorate.</div></div>`;
-  else if(pg==='dead')body=`<div class="sec"><h2>Scadenze</h2><button onclick="dForm()">Aggiungi scadenza</button></div><div class="card">${D.length?D.map(dRow).join(''):'<div class="empty">Nessuna scadenza. Aggiungi bollo, assicurazione, tagliando…</div>'}</div>`;
-  else if(pg==='hist')body=`<div class="sec"><h2>Storico</h2><button onclick="rForm()">Aggiungi intervento</button></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'intervento':'interventi'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessun intervento registrato.</div>'}</div>`;
+  if(pg==='hist')body=`<div class="sec"><h2>Storico</h2><button onclick="rForm()">Aggiungi intervento</button></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'intervento':'interventi'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessun intervento registrato.</div>'}</div>`;
   else{
     const meta=[v.notes,v.purchase_date&&'Acquistato il '+it(v.purchase_date)].filter(Boolean).map(esc).concat(v.sale_date?[`<b class="sale">Venduto il ${it(v.sale_date)}</b>`]:[]).join(' · ');
     
@@ -320,11 +329,11 @@ function render(){
       <button onclick="renew(find('d',${ox.id}))">Rinnova</button>
     </div>` : ''}
 
-    ${extraOverdue.length ? `<div class="card"><div class="sec"><h2>Altre in ritardo</h2><button class="g" onclick="go('dead')">Vedi tutte</button></div>${extraOverdue.map(dRow).join('')}</div>` : ''}
+    ${extraOverdue.length ? `<div class="card"><div class="sec"><h2>Altre in ritardo</h2><button class="g" onclick="go('dead')">Vedi tutte</button></div>${extraOverdue.map(x=>dRow(x)).join('')}</div>` : ''}
     
     ${nx ? `<div class="next"><div class="nl"><small>Prossima scadenza</small><b>${esc(nx.type)}</b><small>${[it(nx.due_date),pName(nx.place_id)].filter(Boolean).map(esc).join(' · ')}</small></div><div class="nd"><b>${nn}</b><small>${nn==0?'oggi':nn==1?'giorno':'giorni'}</small></div><button onclick="renew(find('d',${nx.id}))">Rinnova</button></div>` : (!overdue.length&&!vs ? `<div class="card"><h2>Nessuna scadenza</h2><p class="m">Aggiungi bollo, assicurazione o tagliando per ricevere il conto alla rovescia.</p><button onclick="dForm()">Aggiungi scadenza</button></div>` : '')}
     
-    ${later.length ? `<div class="card"><div class="sec"><h2>Poi</h2><button class="g" onclick="go('dead')">Vedi tutte</button></div>${later.map(dRow).join('')}</div>` : ''}
+    ${later.length ? `<div class="card"><div class="sec"><h2>Poi</h2><button class="g" onclick="go('dead')">Vedi tutte</button></div>${later.map(x=>dRow(x)).join('')}</div>` : ''}
     
     <div class="card"><div class="sec"><h2>Spese ${Y}</h2><span class="m">${eur(yt)}</span></div>${yt?`<div class="bars">${mon.map((q,i)=>`<div class="bc" title="${eur(q)}"><div class="bw"><div class="bar ${i==cm?'cur':''}" style="height:${q?Math.max(q/mx*100,6):2}%"></div></div><small>${MONTHS[i]}</small></div>`).join('')}</div>
     <div class="don"><div class="donut" style="background:conic-gradient(${stops})"><b>${eur0(yt)}</b></div><ul class="leg">${cats.map(([k,q],i)=>`<li><i style="background:${CC[i]}"></i>${esc(k)}<span>${Math.round(q/yt*100)}% · ${eur0(q)}</span></li>`).join('')}</ul></div>`:`<div class="empty">Nessuna spesa registrata nel ${Y}.</div>`}</div>`;
