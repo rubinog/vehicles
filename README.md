@@ -4,7 +4,7 @@
 
 **All your vehicles. All in one place.**
 
-Una web app self-hosted, leggera e reattiva per gestire scadenze (bollo, assicurazione, revisione), storico manutenzioni (meccanico, carrozziere, gommista) e spese dei tuoi veicoli. Senza tracciamento di carburante o pedaggi: solo ciò che conta davvero.
+Una web app self-hosted, leggera e reattiva per gestire scadenze (bollo, assicurazione, revisione), storico manutenzioni (officina, carrozziere, gommista) e spese dei tuoi veicoli. Senza tracciamento di carburante o pedaggi: solo ciò che conta davvero.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL_3.0-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)

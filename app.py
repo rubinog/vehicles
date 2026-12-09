@@ -39,16 +39,23 @@ def db():
     c.execute("PRAGMA journal_mode = WAL")
     return c
 
+def init_db():
+    """Crea o aggiorna lo schema e migra i dati. Idempotente: gira all'avvio e dopo un ripristino."""
+    with db() as c:
+        for t, cols in T.items():
+            c.execute(f"create table if not exists {t}(id integer primary key autoincrement,{','.join(cols)})")
+            have = {r[1] for r in c.execute(f"pragma table_info({t})")}
+            for k in cols:
+                if k not in have:
+                    c.execute(f"alter table {t} add column {k}")
+        c.execute("create table if not exists settings(key text primary key, value text)")
+        c.execute("create table if not exists attachments(id integer primary key autoincrement,kind,ref_id,name,stored)")
+        # «Meccanico» è stato rinominato in «Officina»
+        c.execute("update records set type='Officina' where type='Meccanico'")
+        c.execute("update places set kind='Officina' where kind='Meccanico'")
+
 os.makedirs(os.path.dirname(DB), exist_ok=True)
-with db() as c:
-    for t, cols in T.items():
-        c.execute(f"create table if not exists {t}(id integer primary key autoincrement,{','.join(cols)})")
-        have = {r[1] for r in c.execute(f"pragma table_info({t})")}
-        for k in cols:
-            if k not in have:
-                c.execute(f"alter table {t} add column {k}")
-    c.execute("create table if not exists settings(key text primary key, value text)")
-    c.execute("create table if not exists attachments(id integer primary key autoincrement,kind,ref_id,name,stored)")
+init_db()
 
 def drop_files(c, where, args):
     for r in c.execute(f"select stored from attachments where {where}", args).fetchall():
@@ -103,6 +110,7 @@ def restore_backup():
             if "vehicles.db" not in zf.namelist():
                 return jsonify(error="Backup non valido: vehicles.db mancante"), 400
             zf.extractall(data_dir)
+        init_db()  # un backup vecchio può avere schema o valori da aggiornare
         return jsonify(ok=1)
     except Exception as e:
         return jsonify(error=str(e)), 500
