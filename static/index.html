@@ -41,6 +41,10 @@ button.g:hover{color:var(--ink)}
 .stat b{font-size:1.25rem;letter-spacing:-.02em}
 .next{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;border-radius:24px;padding:20px;margin-bottom:14px;color:var(--on);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 78%,#fff),var(--accent))}
 .next small{opacity:.85}
+.next{position:relative;overflow:hidden;isolation:isolate}
+.next::before,.next::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12);z-index:-1;pointer-events:none}
+.next::before{width:220px;height:220px;top:-90px;right:-70px}
+.next::after{width:150px;height:150px;bottom:-80px;right:70px;background:rgba(255,255,255,.09)}
 .next .nl{display:grid}
 .next .nl b{font-size:1.35rem;letter-spacing:-.02em}
 .next .nd{text-align:right}
