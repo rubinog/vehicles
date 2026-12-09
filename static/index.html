@@ -157,6 +157,7 @@ input,select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1p
 .fpick.has .fname{color:var(--ink)}
 .fpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
 .row.pl{grid-template-columns:1fr auto}
+.lp{font-size:.82rem;margin-top:2px}
 .row.pl .acts{grid-column:auto}
 .backup-box{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
 .about-footer{text-align:center;margin:36px 0 20px;display:flex;flex-direction:column;gap:10px}
@@ -200,6 +201,8 @@ const AUTO_NEXT=['Bollo','Assicurazione','Revisione'];
 const PK=['Officina','Carrozziere','Gommista','Assicurazione','Altro'];
 const P4C={Manutenzione:'Officina',Revisione:'Officina',Gomme:'Gommista',Carrozzeria:'Carrozziere',Assicurazione:'Assicurazione'};
 const kindOf=t=>P4C[t]||'Altro';
+// Ultimo pagamento collegato a una scadenza: stessa categoria e stesso veicolo, solo dove il legame è uno a uno
+const lastPay=x=>AUTO_NEXT.includes(x.type)?S.r.filter(r=>r.vehicle_id==x.vehicle_id&&r.type==x.type).sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
 // Colori predefiniti ordinati per tinta (lampone → arancio → verde → verde acqua → blu → viola)
 const SW=['#c2255c','#ec6a3c','#2b8a3e','#0f9d8a','#2f4bff','#7048e8'],DEF_ACCENT='#ec6a3c';
 let S={v:[],d:[],r:[],a:[],p:[],set:{},version:'...',page:'',cur:null,sl:false};
@@ -260,7 +263,7 @@ const rForm=(x={})=>{const vid=x.vehicle_id||S.cur;
       if(d)await api('PUT','deadlines/'+d.id,b);else await api('POST','deadlines',{...b,vehicle_id:vid})}
     load()},f=>{wirePlace(f,()=>f.type.value);if(!x.id)nextDeadline(f,vid)},
   x.id&&(()=>del('records',x.id,'Eliminare questa spesa?')))};
-const renew=x=>form('Rinnovo: '+x.type,[{n:'date',l:'Data di effettuazione',t:'date',r:1},{n:'cost',l:'Costo (€)',t:'number'},{n:'description',l:'Note'},{n:'place',l:'Dove (facoltativo)',dl:placeDL()},{n:'files',l:'Allega fattura (PDF o foto, facoltativo)',t:'file'}],{date:today(),place:pName(x.place_id)},async (o,fl)=>{
+const renew=x=>form('Rinnovo: '+x.type,[{n:'date',l:'Data di effettuazione',t:'date',r:1},{n:'cost',l:'Costo (€)',t:'number'},{n:'description',l:'Note'},{n:'place',l:'Dove (facoltativo)',dl:placeDL()},{n:'files',l:'Allega fattura (PDF o foto, facoltativo)',t:'file'}],{date:today(),place:pName(x.place_id),cost:lastPay(x)?.cost??''},async (o,fl)=>{
   const pid=await placeId(o.place,x.type);
   const r=await api('POST','records',{vehicle_id:x.vehicle_id,type:x.type,description:o.description||x.type,cost:o.cost,date:o.date,place_id:pid});await up('records',r.id,fl);
   if(x.repeat_months)await api('PUT','deadlines/'+x.id,{due_date:addM(x.due_date,x.repeat_months),place_id:pid});else await api('DELETE','deadlines/'+x.id);
@@ -333,7 +336,7 @@ function settings(A){
     </div>
   </div>`;
 }
-const dRow=(x,withV)=>{const n=days(x.due_date),c=n<0?'late':n<=30?'soon':'';return `<div class="row ${c}"><div class="n">${Math.abs(n)}<small>${n<0?'giorni di ritardo':n==0?'oggi':n==1?'giorno':'giorni'}</small></div><div><div class="t">${esc(x.type)}${withV?`<span class="vt">${esc(find('v',x.vehicle_id)?.name)}</span>`:''}</div><div class="m">${[it(x.due_date),pName(x.place_id),x.notes].filter(Boolean).map(esc).join(' · ')}</div>${att('deadlines',x.id)}</div><div class="acts"><button onclick="renew(find('d',${x.id}))">Rinnova</button><button class="g" onclick="dForm(find('d',${x.id}))">Modifica</button></div></div>`};
+const dRow=(x,withV,showLast)=>{const n=days(x.due_date),c=n<0?'late':n<=30?'soon':'',lp=showLast&&lastPay(x);return `<div class="row ${c}"><div class="n">${Math.abs(n)}<small>${n<0?'giorni di ritardo':n==0?'oggi':n==1?'giorno':'giorni'}</small></div><div><div class="t">${esc(x.type)}${withV?`<span class="vt">${esc(find('v',x.vehicle_id)?.name)}</span>`:''}</div><div class="m">${[it(x.due_date),pName(x.place_id),x.notes].filter(Boolean).map(esc).join(' · ')}</div>${lp?`<div class="m lp">Ultimo pagamento: ${[+lp.cost?eur(lp.cost):'',it(lp.date)].filter(Boolean).join(' · ')}</div>`:''}${att('deadlines',x.id)}</div><div class="acts"><button onclick="renew(find('d',${x.id}))">Rinnova</button><button class="g" onclick="dForm(find('d',${x.id}))">Modifica</button></div></div>`};
 // Dashboard Scadenze: tutte le scadenze dei veicoli attivi, a prescindere dal veicolo selezionato
 function deadDash(act){
   const ids=new Set(act.map(v=>v.id)),D=S.d.filter(x=>ids.has(x.vehicle_id)).sort((a,b)=>a.due_date.localeCompare(b.due_date));
@@ -341,7 +344,7 @@ function deadDash(act){
   if(!act.length)return head+'<div class="card"><h2>Nessun veicolo attivo</h2><p class="m">Le scadenze si seguono solo per i veicoli attivi. Aggiungine uno dalla Panoramica.</p></div>';
   if(!D.length)return head+'<div class="card"><div class="empty">Nessuna scadenza. Aggiungi bollo, assicurazione, tagliando…</div></div>';
   const multi=act.length>1,G=[['In ritardo',D.filter(x=>days(x.due_date)<0),'al al-late'],['Prossimi 30 giorni',D.filter(x=>{const n=days(x.due_date);return n>=0&&n<=30}),'al al-soon'],['Più avanti',D.filter(x=>days(x.due_date)>30),'']];
-  return head+G.filter(g=>g[1].length).map(([t,L,c])=>`<div class="card ${c}"><div class="sec"><h2>${t}</h2></div>${L.map(x=>dRow(x,multi)).join('')}</div>`).join('');
+  return head+G.filter(g=>g[1].length).map(([t,L,c])=>`<div class="card ${c}"><div class="sec"><h2>${t}</h2></div>${L.map(x=>dRow(x,multi,true)).join('')}</div>`).join('');
 }
 const rRow=x=>`<div class="row"><div class="m">${it(x.date)}</div><div><div class="t">${esc(x.type)}${x.description?' · '+esc(x.description):''}</div><div class="m">${[pName(x.place_id),x.cost&&eur(x.cost),x.km&&(+x.km).toLocaleString('it-IT')+' km'].filter(Boolean).map(esc).join(' · ')}</div>${att('records',x.id)}</div><div class="acts"><button class="g" onclick="rForm(find('r',${x.id}))">Modifica</button></div></div>`;
 function render(){
