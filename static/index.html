@@ -37,8 +37,7 @@ button.g:hover{color:var(--ink)}
 .tg::before,.tg::after{content:"";width:12px;flex:none;background:#039 center/100% 100% no-repeat}
 .tg::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 22'><rect width='10' height='22' fill='%23039'/><g fill='%23fc0'><circle cx='8.10' cy='7.50' r='.55'/><circle cx='7.68' cy='9.05' r='.55'/><circle cx='6.55' cy='10.18' r='.55'/><circle cx='5.00' cy='10.60' r='.55'/><circle cx='3.45' cy='10.18' r='.55'/><circle cx='2.32' cy='9.05' r='.55'/><circle cx='1.90' cy='7.50' r='.55'/><circle cx='2.32' cy='5.95' r='.55'/><circle cx='3.45' cy='4.82' r='.55'/><circle cx='5.00' cy='4.40' r='.55'/><circle cx='6.55' cy='4.82' r='.55'/><circle cx='7.68' cy='5.95' r='.55'/></g><text x='5' y='19.5' fill='%23fff' font-family='Arial' font-weight='700' font-size='7' text-anchor='middle'>I</text></svg>")}
 .tg::after{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 22'><rect width='10' height='22' fill='%23039'/><circle cx='5' cy='7.5' r='3.2' fill='none' stroke='%23fc0' stroke-width='.8'/></svg>")}
-.tg span{padding:1px 9px;display:flex;align-items:center;gap:.28em}
-.tg i{width:.22em;height:.22em;border-radius:50%;background:#555;display:inline-block}
+.tg span{padding:1px 9px;display:flex;align-items:center;white-space:pre}
 .sale{color:var(--accent)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .stat{background:color-mix(in srgb,var(--accent) 10%,var(--card));border-radius:16px;padding:12px 14px}
@@ -169,7 +168,7 @@ function form(title,fields,vals,ok,after){
   after&&after(f);
   d.showModal();
 }
-const plateTag=p=>{const t=String(p).toUpperCase().replace(/\s+/g,' ').trim(),m=t.replace(/[\s·-]/g,'').match(/^([A-Z]{2})(\d{3}[A-Z]{2})$/);return `<span class="tg"><span>${m?`${m[1]}<i></i>${m[2]}`:esc(t)}</span></span>`};
+const plateTag=p=>{const t=String(p).toUpperCase().replace(/\s+/g,' ').trim(),m=t.replace(/[\s·-]/g,'').match(/^([A-Z]{2})(\d{3}[A-Z]{2})$/);return `<span class="tg"><span>${m?`${m[1]} ${m[2]}`:esc(t)}</span></span>`};
 const vForm=(v={})=>form(v.id?'Modifica veicolo':'Nuovo veicolo',[{n:'name',l:'Nome (es. Panda)',r:1},{n:'plate',l:'Targa'},{n:'purchase_date',l:'Data di acquisto',t:'date'},{n:'sale_date',l:'Data di vendita (se venduto)',t:'date'},{n:'notes',l:'Note'}],v,async o=>{
   if(v.id)await api('PUT','vehicles/'+v.id,o);else S.cur=(await api('POST','vehicles',o)).id;load()});
 const dForm=(x={})=>form(x.id?'Modifica scadenza':'Nuova scadenza',[{n:'type',l:'Tipo',o:DT},{n:'due_date',l:'Scade il',t:'date',r:1},{n:'repeat_months',l:'Si ripete ogni (mesi, vuoto = una tantum)',t:'number'},{n:'notes',l:'Note'},{n:'place',l:'Compagnia o officina (facoltativo)',dl:placeDL()},{n:'files',l:'Allega PDF o foto (facoltativo)',t:'file'}],
