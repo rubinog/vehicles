@@ -190,10 +190,10 @@ const today=()=>fmt(new Date());
 const it=d=>new Date(d+'T00:00').toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'});
 const days=d=>Math.round((new Date(d+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
 function addM(d,m){const x=new Date(d+'T00:00'),g=x.getDate();x.setMonth(x.getMonth()+ +m);if(x.getDate()<g)x.setDate(0);return fmt(x)}
-const DT=['Assicurazione','Bollo','Revisione','Tagliando','Gomme','Altro'];
+const DT=['Assicurazione','Bollo','Revisione','Tagliando','Meccanico','Carrozzeria','Gomme','Altro'];
 const RT=['Officina','Carrozziere','Gommista','Revisione','Assicurazione','Bollo','Altro'];
-const REP={Assicurazione:12,Bollo:12,Revisione:24,Tagliando:12,Gomme:6,Altro:''};
-const REC={Tagliando:'Officina',Gomme:'Gommista',Altro:'Altro'};
+const REP={Assicurazione:12,Bollo:12,Revisione:24,Tagliando:12,Meccanico:'',Carrozzeria:'',Gomme:6,Altro:''};
+const REC={Tagliando:'Officina',Meccanico:'Officina',Carrozzeria:'Carrozziere',Gomme:'Gommista',Altro:'Altro'};
 const PK=['Officina','Carrozziere','Gommista','Assicurazione','Altro'];
 const kindOf=t=>PK.includes(t)?t:REC[t]||'Altro';
 // Colori predefiniti ordinati per tinta (lampone → arancio → verde → verde acqua → blu → viola)
@@ -231,7 +231,7 @@ const dForm=(x={})=>{const act=S.v.filter(v=>!sold(v)),dv=act.find(v=>v.id==S.cu
   f=>{f.type.onchange=()=>f.repeat_months.value=REP[f.type.value];wirePlace(f,()=>f.type.value)},
   x.id&&(()=>del('deadlines',x.id,'Eliminare la scadenza?')))};
 // Tipo di scadenza suggerito per ogni tipo di spesa
-const R2D={Officina:'Tagliando',Gommista:'Gomme',Revisione:'Revisione',Assicurazione:'Assicurazione',Bollo:'Bollo'};
+const R2D={Officina:'Tagliando',Carrozziere:'Carrozzeria',Gommista:'Gomme',Revisione:'Revisione',Assicurazione:'Assicurazione',Bollo:'Bollo'};
 // Sezione facoltativa «Ricordami la prossima scadenza» (solo per le spese nuove)
 function nextDeadline(f,vid){
   const box=document.createElement('div');box.className='nx';
