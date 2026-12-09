@@ -120,10 +120,6 @@ button.g:hover{color:var(--ink)}
 .sw{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}
 .sw button{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid transparent;box-shadow:0 0 0 1px var(--line)}
 .sw button.on{border-color:var(--card);box-shadow:0 0 0 2px var(--ink)}
-.swc{position:relative;display:grid;place-items:center;width:36px;height:36px;margin:0;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px var(--line);cursor:pointer;color:#fff;background:conic-gradient(#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#ef4444)}
-.swc.on{border-color:var(--card);box-shadow:0 0 0 2px var(--ink)}
-.swc svg{width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
-.swc input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
 .hint{display:block;margin-top:5px;font-size:.78rem;color:var(--mute)}
 .hint.new{color:var(--accent);font-weight:600}
 nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:2px;background:var(--card);border-radius:28px;padding:6px;box-shadow:0 10px 36px rgba(40,25,10,.2);z-index:5;max-width:calc(100vw - 24px)}
@@ -170,7 +166,7 @@ input,select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1p
 <div id="app"></div>
 </main>
 <nav id="nav"></nav>
-<button id="fab" class="fab" hidden aria-label="Aggiungi veicolo" title="Aggiungi veicolo" onclick="S.page==='dead'?dForm():vForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<button id="fab" class="fab" hidden aria-label="Aggiungi veicolo" title="Aggiungi veicolo" onclick="S.page==='dead'?dForm():S.page==='hist'?rForm():vForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <dialog id="dlg"></dialog>
 <dialog id="cfm"></dialog>
 <div id="toast" class="toast" hidden></div>
@@ -278,9 +274,9 @@ const go=p=>{S.page=p;render();scrollTo(0,0)};
 const IC={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',dead:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',hist:'<path d="M4 6h16M4 12h16M4 18h10"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
 function nav(){$('#nav').innerHTML=[['home','Panoramica'],['dead','Scadenze'],['hist','Storico'],['set','Impostazioni']].map(([k,l])=>`<button class="${(S.page||'home')==k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${l}</span></button>`).join('')}
 function settings(A){
-  const c=(S.set.accent||DEF_ACCENT).toLowerCase(),cu=!SW.includes(c),n=id=>S.r.filter(r=>r.place_id==id).length+S.d.filter(r=>r.place_id==id).length;
+  const c=(S.set.accent||DEF_ACCENT).toLowerCase(),n=id=>S.r.filter(r=>r.place_id==id).length+S.d.filter(r=>r.place_id==id).length;
   A.innerHTML=`<div class="card"><div class="sec"><h2>Colore d’accento</h2></div>
-  <div class="sw">${SW.map(x=>`<button style="background:${x}" class="${x==c?'on':''}" title="${x}" onclick="setAccent('${x}')"></button>`).join('')}<label class="swc ${cu?'on':''}" title="Colore personalizzato" style="${cu?`background:${c}`:''}">${cu?'':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>'}<input type="color" value="${c}" aria-label="Colore personalizzato" onchange="setAccent(this.value)"></label></div></div>
+  <div class="sw">${SW.map(x=>`<button style="background:${x}" class="${x==c?'on':''}" title="${x}" onclick="setAccent('${x}')"></button>`).join('')}</div></div>
   <div class="card"><div class="sec"><h2>Dati e Backup</h2></div>
   <p class="m" style="margin:0 0 10px">Scarica una copia completa del database e di tutti gli allegati, o ripristina un archivio precedente.</p>
   <div class="backup-box">
@@ -314,9 +310,9 @@ function deadDash(act){
 const rRow=x=>`<div class="row"><div class="m">${it(x.date)}</div><div><div class="t">${esc(x.type)}${x.description?' · '+esc(x.description):''}</div><div class="m">${[pName(x.place_id),x.cost&&eur(x.cost),x.km&&(+x.km).toLocaleString('it-IT')+' km'].filter(Boolean).map(esc).join(' · ')}</div>${att('records',x.id)}</div><div class="acts"><button class="g" onclick="rForm(find('r',${x.id}))">Modifica</button></div></div>`;
 function render(){
   nav();const A=$('#app'),pg=S.page||'home';
-  // Floating button «+»: aggiunge un veicolo in Panoramica, una scadenza in Scadenze
-  const fab=$('#fab'),fl=pg==='dead'?'Aggiungi scadenza':'Aggiungi veicolo';
-  fab.hidden=!(pg==='home'||(pg==='dead'&&S.v.some(x=>!sold(x))));fab.title=fl;fab.setAttribute('aria-label',fl);
+  // Floating button «+»: veicolo in Panoramica, scadenza in Scadenze, intervento in Storico
+  const fab=$('#fab'),fl=pg==='dead'?'Aggiungi scadenza':pg==='hist'?'Aggiungi intervento':'Aggiungi veicolo';
+  fab.hidden=!(pg==='home'||(pg==='dead'&&S.v.some(x=>!sold(x)))||(pg==='hist'&&!S.sl&&!!find('v',S.cur)));fab.title=fl;fab.setAttribute('aria-label',fl);
   if(pg==='set')return settings(A);
   if(!S.v.length){A.innerHTML=`<div class="card"><h2>Nessun veicolo</h2><p class="m">Aggiungi il primo per tenere sotto controllo bollo, assicurazione e manutenzioni.</p><button onclick="vForm()">Aggiungi veicolo</button></div>`;return}
   const act=S.v.filter(x=>!sold(x)),gone=S.v.filter(sold);
@@ -330,7 +326,7 @@ function render(){
   const R=S.r.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>b.date.localeCompare(a.date));
   const Y=new Date().getFullYear(),RY=R.filter(x=>x.date.startsWith(Y)),tot=sum(R),yt=sum(RY);
   let body;
-  if(pg==='hist')body=`<div class="sec"><h2>Storico</h2><button onclick="rForm()">Aggiungi intervento</button></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'intervento':'interventi'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessun intervento registrato.</div>'}</div>`;
+  if(pg==='hist')body=`<div class="sec"><h2>Storico</h2></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'intervento':'interventi'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessun intervento registrato.</div>'}</div>`;
   else{
     const meta=[v.notes,v.purchase_date&&'Acquistato il '+it(v.purchase_date)].filter(Boolean).map(esc).concat(v.sale_date?[`<b class="sale">Venduto il ${it(v.sale_date)}</b>`]:[]).join(' · ');
     
