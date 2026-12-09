@@ -13,7 +13,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#141312;--ink:#f1eeea;--mute:#9a948c;--line:#2b2825;--card:#1f1d1b;--accent:var(--ad,#ff9370);--on:var(--ond,#1a1210);--late:#ff7b7b;--soon:#f0b44c;--sh:none}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 18px 120px}
+main{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 18px 170px}
 header{margin:6px 2px 18px}
 h1{font-size:2.3rem;font-weight:800;letter-spacing:-.045em;margin:0;line-height:1;cursor:pointer}
 h1 span{color:var(--accent)}
@@ -29,6 +29,15 @@ button.g:hover{color:var(--ink)}
 .chip{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
 .chip.on{background:var(--accent);color:var(--on)}
 .chip.sold:not(.on){opacity:.6}
+.chip .cnt{opacity:.7;font-weight:500;margin-left:4px}
+.vlist{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;background:none;color:inherit;border-radius:0;padding:14px 0;border-top:1px solid var(--line);font-weight:400}
+.vlist:first-of-type{border-top:0}
+.vlist b{font-size:1.05rem}
+.vlist .m{grid-column:1/-1}
+.fab{position:fixed;z-index:6;right:max(18px,calc(50vw - 362px));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);width:58px;height:58px;padding:0;border-radius:50%;display:grid;place-items:center;box-shadow:0 10px 26px color-mix(in srgb,var(--accent) 45%,transparent)}
+.fab svg{width:26px;height:26px}
+.fab:hover{filter:brightness(1.08)}
+.fab[hidden]{display:none}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .vname{font-size:1.7rem;letter-spacing:-.02em;margin:0 0 8px;line-height:1.15}
 .vname.sold{text-decoration:line-through;text-decoration-color:var(--accent);text-decoration-thickness:3px}
@@ -129,6 +138,7 @@ input,select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1p
 <div id="app"></div>
 </main>
 <nav id="nav"></nav>
+<button id="fab" class="fab" hidden aria-label="Aggiungi veicolo" title="Aggiungi veicolo" onclick="vForm()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 <dialog id="dlg"></dialog>
 <dialog id="cfm"></dialog>
 <div id="toast" class="toast" hidden></div>
@@ -149,7 +159,9 @@ const REC={Tagliando:'Meccanico',Gomme:'Gommista',Altro:'Altro'};
 const PK=['Meccanico','Carrozziere','Gommista','Assicurazione','Altro'];
 const kindOf=t=>PK.includes(t)?t:REC[t]||'Altro';
 const SW=['#ec6a3c','#2f4bff','#0f9d8a','#c2255c','#7048e8','#2b8a3e','#f08c00'];
-let S={v:[],d:[],r:[],a:[],p:[],set:{},version:'...',page:'',cur:null};
+let S={v:[],d:[],r:[],a:[],p:[],set:{},version:'...',page:'',cur:null,sl:false};
+// Un veicolo è venduto quando la data di vendita è oggi o nel passato
+const sold=v=>!!v?.sale_date&&v.sale_date<=today();
 
 async function load(){
   [S.v,S.d,S.r,S.a,S.p,S.set,S.version]=await Promise.all([
@@ -157,7 +169,7 @@ async function load(){
     api('GET','version').then(r=>r.version).catch(()=>'dev')
   ]);
   applyAccent(S.set.accent);
-  if(!S.v.find(x=>x.id==S.cur))S.cur=S.v[0]?.id;
+  if(!S.v.find(x=>x.id==S.cur))S.cur=S.v.find(x=>!sold(x))?.id??null;
   render();
 }
 function form(title,fields,vals,ok,after){
@@ -170,7 +182,7 @@ function form(title,fields,vals,ok,after){
 }
 const plateTag=p=>{const t=String(p).toUpperCase().replace(/\s+/g,' ').trim(),m=t.replace(/[\s·-]/g,'').match(/^([A-Z]{2})(\d{3}[A-Z]{2})$/);return `<span class="tg"><span>${m?`${m[1]} ${m[2]}`:esc(t)}</span></span>`};
 const vForm=(v={})=>form(v.id?'Modifica veicolo':'Nuovo veicolo',[{n:'name',l:'Nome (es. Panda)',r:1},{n:'plate',l:'Targa'},{n:'purchase_date',l:'Data di acquisto',t:'date'},{n:'sale_date',l:'Data di vendita (se venduto)',t:'date'},{n:'notes',l:'Note'}],v,async o=>{
-  if(v.id)await api('PUT','vehicles/'+v.id,o);else S.cur=(await api('POST','vehicles',o)).id;load()});
+  if(v.id)await api('PUT','vehicles/'+v.id,o);else{S.cur=(await api('POST','vehicles',o)).id;S.sl=false}load()});
 const dForm=(x={})=>form(x.id?'Modifica scadenza':'Nuova scadenza',[{n:'type',l:'Tipo',o:DT},{n:'due_date',l:'Scade il',t:'date',r:1},{n:'repeat_months',l:'Si ripete ogni (mesi, vuoto = una tantum)',t:'number'},{n:'notes',l:'Note'},{n:'place',l:'Compagnia o officina (facoltativo)',dl:placeDL()},{n:'files',l:'Allega PDF o foto (facoltativo)',t:'file'}],
   x.id?{...x,place:pName(x.place_id)}:{repeat_months:12,due_date:today()},async (o,fl)=>{o.vehicle_id=S.cur;o.place_id=await placeId(o.place,o.type);delete o.place;let id=x.id;
   if(id)await api('PUT','deadlines/'+id,o);else id=(await api('POST','deadlines',o)).id;await up('deadlines',id,fl);load()},
@@ -255,14 +267,20 @@ const rRow=x=>`<div class="row"><div class="m">${it(x.date)}</div><div><div clas
 function render(){
   nav();const A=$('#app'),pg=S.page||'home';
   if(pg==='set')return settings(A);
+  $('#fab').hidden=pg!=='home';
   if(!S.v.length){A.innerHTML=`<div class="card"><h2>Nessun veicolo</h2><p class="m">Aggiungi il primo per tenere sotto controllo bollo, assicurazione e manutenzioni.</p><button onclick="vForm()">Aggiungi veicolo</button></div>`;return}
-  const v=find('v',S.cur),sum=a=>a.reduce((s,x)=>s+(+x.cost||0),0);
-  const D=S.d.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>a.due_date.localeCompare(b.due_date));
+  const act=S.v.filter(x=>!sold(x)),gone=S.v.filter(sold);
+  const v=S.sl?null:find('v',S.cur),vs=sold(v),sum=a=>a.reduce((s,x)=>s+(+x.cost||0),0);
+  const chips=`<div class="chips">${act.map(x=>`<button class="chip ${x.id==S.cur&&!S.sl?'on':''}" onclick="S.cur=${x.id};S.sl=false;render()">${esc(x.name)}</button>`).join('')}${gone.length?`<button class="chip sold ${S.sl||vs?'on':''}" onclick="S.sl=true;render()">Venduti<span class="cnt">${gone.length}</span></button>`:''}</div>`;
+  if(S.sl){A.innerHTML=chips+`<div class="sec"><h2>Veicoli venduti</h2></div><div class="card">${gone.sort((a,b)=>b.sale_date.localeCompare(a.sale_date)).map(x=>`<button class="vlist" onclick="S.cur=${x.id};S.sl=false;render()"><b>${esc(x.name)}</b>${x.plate?plateTag(x.plate):'<span></span>'}<span class="m">Venduto il ${it(x.sale_date)}</span></button>`).join('')}</div>`;return}
+  if(!v){A.innerHTML=chips+`<div class="card"><h2>Nessun veicolo attivo</h2><p class="m">I veicoli venduti sono nella sezione «Venduti». Aggiungine uno nuovo con il tasto +.</p></div>`;return}
+  // Le scadenze di un veicolo venduto non vengono più monitorate
+  const D=vs?[]:S.d.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>a.due_date.localeCompare(b.due_date));
   const R=S.r.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>b.date.localeCompare(a.date));
   const Y=new Date().getFullYear(),RY=R.filter(x=>x.date.startsWith(Y)),tot=sum(R),yt=sum(RY);
-  const chips=`<div class="chips">${S.v.map(x=>`<button class="chip ${x.id==S.cur?'on':''} ${x.sale_date?'sold':''}" onclick="S.cur=${x.id};render()">${esc(x.name)}</button>`).join('')}<button class="g" onclick="vForm()">+ Veicolo</button></div>`;
   let body;
-  if(pg==='dead')body=`<div class="sec"><h2>Scadenze</h2><button onclick="dForm()">Aggiungi scadenza</button></div><div class="card">${D.length?D.map(dRow).join(''):'<div class="empty">Nessuna scadenza. Aggiungi bollo, assicurazione, tagliando…</div>'}</div>`;
+  if(pg==='dead'&&vs)body=`<div class="sec"><h2>Scadenze</h2></div><div class="card"><div class="empty">${esc(v.name)} è stato venduto il ${it(v.sale_date)}: le sue scadenze non sono più monitorate.</div></div>`;
+  else if(pg==='dead')body=`<div class="sec"><h2>Scadenze</h2><button onclick="dForm()">Aggiungi scadenza</button></div><div class="card">${D.length?D.map(dRow).join(''):'<div class="empty">Nessuna scadenza. Aggiungi bollo, assicurazione, tagliando…</div>'}</div>`;
   else if(pg==='hist')body=`<div class="sec"><h2>Storico</h2><button onclick="rForm()">Aggiungi intervento</button></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'intervento':'interventi'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessun intervento registrato.</div>'}</div>`;
   else{
     const meta=[v.notes,v.purchase_date&&'Acquistato il '+it(v.purchase_date)].filter(Boolean).map(esc).concat(v.sale_date?[`<b class="sale">Venduto il ${it(v.sale_date)}</b>`]:[]).join(' · ');
@@ -304,7 +322,7 @@ function render(){
 
     ${extraOverdue.length ? `<div class="card"><div class="sec"><h2>Altre in ritardo</h2><button class="g" onclick="go('dead')">Vedi tutte</button></div>${extraOverdue.map(dRow).join('')}</div>` : ''}
     
-    ${nx ? `<div class="next"><div class="nl"><small>Prossima scadenza</small><b>${esc(nx.type)}</b><small>${[it(nx.due_date),pName(nx.place_id)].filter(Boolean).map(esc).join(' · ')}</small></div><div class="nd"><b>${nn}</b><small>${nn==0?'oggi':nn==1?'giorno':'giorni'}</small></div><button onclick="renew(find('d',${nx.id}))">Rinnova</button></div>` : (!overdue.length ? `<div class="card"><h2>Nessuna scadenza</h2><p class="m">Aggiungi bollo, assicurazione o tagliando per ricevere il conto alla rovescia.</p><button onclick="dForm()">Aggiungi scadenza</button></div>` : '')}
+    ${nx ? `<div class="next"><div class="nl"><small>Prossima scadenza</small><b>${esc(nx.type)}</b><small>${[it(nx.due_date),pName(nx.place_id)].filter(Boolean).map(esc).join(' · ')}</small></div><div class="nd"><b>${nn}</b><small>${nn==0?'oggi':nn==1?'giorno':'giorni'}</small></div><button onclick="renew(find('d',${nx.id}))">Rinnova</button></div>` : (!overdue.length&&!vs ? `<div class="card"><h2>Nessuna scadenza</h2><p class="m">Aggiungi bollo, assicurazione o tagliando per ricevere il conto alla rovescia.</p><button onclick="dForm()">Aggiungi scadenza</button></div>` : '')}
     
     ${later.length ? `<div class="card"><div class="sec"><h2>Poi</h2><button class="g" onclick="go('dead')">Vedi tutte</button></div>${later.map(dRow).join('')}</div>` : ''}
     
