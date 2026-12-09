@@ -4,7 +4,7 @@
 
 **All your vehicles. All in one place.**
 
-Una web app self-hosted, leggera e reattiva per gestire scadenze (bollo, assicurazione, revisione), storico manutenzioni (officina, carrozziere, gommista) e spese dei tuoi veicoli. Senza tracciamento di carburante o pedaggi: solo ciò che conta davvero.
+Una web app self-hosted, leggera e reattiva per gestire scadenze (bollo, assicurazione, revisione), spese e manutenzioni (bollo, assicurazione, tagliandi, gomme, carrozzeria) e spese dei tuoi veicoli. Senza tracciamento di carburante o pedaggi: solo ciò che conta davvero.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL_3.0-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)
@@ -20,8 +20,8 @@ Una web app self-hosted, leggera e reattiva per gestire scadenze (bollo, assicur
 
 - 🚗 **Gestione multi-veicolo**: Supporto a più mezzi (auto, moto, scooter), ciascuno con nome, targa, note, data di acquisto e data di vendita.
 - ⏱️ **Scadenze intelligenti**: Conto alla rovescia per assicurazione, bollo, revisione, tagliandi e cambio gomme. Evidenziazione visiva prioritaria delle scadenze in ritardo e della prossima scadenza attiva.
-- 🔁 **Rinnovo istantaneo**: Il tasto «Rinnova» archivia il pagamento nello storico delle spese e sposta automaticamente in avanti la data di scadenza (es. +12 mesi).
-- 🧾 **Fatture e allegati**: Caricamento di ricevute, fatture o foto (PDF, PNG, JPG, WebP) associate a interventi e scadenze.
+- 🔁 **Rinnovo istantaneo**: Il tasto «Rinnova» archivia il pagamento tra le spese e sposta automaticamente in avanti la data di scadenza (es. +12 mesi).
+- 🧾 **Fatture e allegati**: Caricamento di ricevute, fatture o foto (PDF, PNG, JPG, WebP) associate a spese e scadenze.
 - 🛠️ **Rubrica officine e compagnie**: Auto-popolamento di officine, carrozzerie e assicurazioni durante l'inserimento, gestibili e modificabili dalla sezione Impostazioni.
 - 📊 **Statistiche e grafici**: Panoramica delle spese dell'anno in corso con grafico a barre mensile e diagramma a ciambella suddiviso per categoria di costo.
 - 📱 **Progressive Web App (PWA)**: Installabile direttamente come applicazione autonoma su smartphone e desktop.

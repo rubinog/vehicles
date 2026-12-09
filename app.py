@@ -50,9 +50,13 @@ def init_db():
                     c.execute(f"alter table {t} add column {k}")
         c.execute("create table if not exists settings(key text primary key, value text)")
         c.execute("create table if not exists attachments(id integer primary key autoincrement,kind,ref_id,name,stored)")
-        # «Meccanico» è stato rinominato in «Officina»
-        c.execute("update records set type='Officina' where type='Meccanico'")
+        # Tipo di luogo «Meccanico» rinominato in «Officina»
         c.execute("update places set kind='Officina' where kind='Meccanico'")
+        # Spese e scadenze usano un'unica lista di categorie (il «cosa»); il «chi» sta nel luogo
+        for old, new in {"Officina": "Manutenzione", "Meccanico": "Manutenzione", "Tagliando": "Manutenzione",
+                         "Carrozziere": "Carrozzeria", "Gommista": "Gomme"}.items():
+            for t in ("records", "deadlines"):
+                c.execute(f"update {t} set type=? where type=?", (new, old))
 
 os.makedirs(os.path.dirname(DB), exist_ok=True)
 init_db()

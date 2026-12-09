@@ -190,12 +190,16 @@ const today=()=>fmt(new Date());
 const it=d=>new Date(d+'T00:00').toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'});
 const days=d=>Math.round((new Date(d+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
 function addM(d,m){const x=new Date(d+'T00:00'),g=x.getDate();x.setMonth(x.getMonth()+ +m);if(x.getDate()<g)x.setDate(0);return fmt(x)}
-const DT=['Assicurazione','Bollo','Revisione','Tagliando','Meccanico','Carrozzeria','Gomme','Altro'];
-const RT=['Officina','Carrozziere','Gommista','Revisione','Assicurazione','Bollo','Altro'];
-const REP={Assicurazione:12,Bollo:12,Revisione:24,Tagliando:12,Meccanico:'',Carrozzeria:'',Gomme:6,Altro:''};
-const REC={Tagliando:'Officina',Meccanico:'Officina',Carrozzeria:'Carrozziere',Gomme:'Gommista',Altro:'Altro'};
+// Categorie uniche per spese e scadenze: il «cosa». Il «chi» (officina, gommista…) sta nel campo «Dove».
+const CAT=['Bollo','Assicurazione','Revisione','Manutenzione','Gomme','Carrozzeria','Altro'];
+// Ripetizione suggerita in mesi ('' = una tantum)
+const REP={Bollo:12,Assicurazione:12,Revisione:24,Manutenzione:12,Gomme:6,Carrozzeria:'',Altro:''};
+// Categorie che hanno sempre una prossima scadenza: in «Nuova spesa» l'interruttore parte acceso
+const AUTO_NEXT=['Bollo','Assicurazione','Revisione'];
+// Tipi di luogo e tipo di luogo suggerito per ogni categoria
 const PK=['Officina','Carrozziere','Gommista','Assicurazione','Altro'];
-const kindOf=t=>PK.includes(t)?t:REC[t]||'Altro';
+const P4C={Manutenzione:'Officina',Revisione:'Officina',Gomme:'Gommista',Carrozzeria:'Carrozziere',Assicurazione:'Assicurazione'};
+const kindOf=t=>P4C[t]||'Altro';
 // Colori predefiniti ordinati per tinta (lampone → arancio → verde → verde acqua → blu → viola)
 const SW=['#c2255c','#ec6a3c','#2b8a3e','#0f9d8a','#2f4bff','#7048e8'],DEF_ACCENT='#ec6a3c';
 let S={v:[],d:[],r:[],a:[],p:[],set:{},version:'...',page:'',cur:null,sl:false};
@@ -225,34 +229,31 @@ const plateTag=p=>{const t=String(p).toUpperCase().replace(/\s+/g,' ').trim(),m=
 const vForm=(v={})=>form(v.id?'Modifica veicolo':'Nuovo veicolo',[{n:'name',l:'Nome (es. Panda)',r:1},{n:'plate',l:'Targa'},{n:'purchase_date',l:'Data di acquisto',t:'date'},{n:'sale_date',l:'Data di vendita (se venduto)',t:'date'},{n:'notes',l:'Note'}],v,async o=>{
   if(v.id)await api('PUT','vehicles/'+v.id,o);else{S.cur=(await api('POST','vehicles',o)).id;S.sl=false}load()});
 const dForm=(x={})=>{const act=S.v.filter(v=>!sold(v)),dv=act.find(v=>v.id==S.cur)?.id??act[0]?.id;
-  return form(x.id?'Modifica scadenza':'Nuova scadenza',[...(!x.id&&act.length>1?[{n:'vehicle_id',l:'Veicolo',o:act.map(v=>[v.id,v.name])}]:[]),{n:'type',l:'Tipo',o:DT},{n:'due_date',l:'Scade il',t:'date',r:1},{n:'repeat_months',l:'Si ripete ogni (mesi, vuoto = una tantum)',t:'number'},{n:'notes',l:'Note'},{n:'place',l:'Compagnia o officina (facoltativo)',dl:placeDL()},{n:'files',l:'Allega PDF o foto (facoltativo)',t:'file'}],
+  return form(x.id?'Modifica scadenza':'Nuova scadenza',[...(!x.id&&act.length>1?[{n:'vehicle_id',l:'Veicolo',o:act.map(v=>[v.id,v.name])}]:[]),{n:'type',l:'Categoria',o:CAT},{n:'due_date',l:'Scade il',t:'date',r:1},{n:'repeat_months',l:'Si ripete ogni (mesi, vuoto = una tantum)',t:'number'},{n:'notes',l:'Note'},{n:'place',l:'Compagnia o officina (facoltativo)',dl:placeDL()},{n:'files',l:'Allega PDF o foto (facoltativo)',t:'file'}],
   x.id?{...x,place:pName(x.place_id)}:{vehicle_id:dv,repeat_months:12,due_date:today()},async (o,fl)=>{o.vehicle_id=x.id?x.vehicle_id:+(o.vehicle_id||dv);o.place_id=await placeId(o.place,o.type);delete o.place;let id=x.id;
   if(id)await api('PUT','deadlines/'+id,o);else id=(await api('POST','deadlines',o)).id;await up('deadlines',id,fl);load()},
   f=>{f.type.onchange=()=>f.repeat_months.value=REP[f.type.value];wirePlace(f,()=>f.type.value)},
   x.id&&(()=>del('deadlines',x.id,'Eliminare la scadenza?')))};
-// Tipo di scadenza suggerito per ogni tipo di spesa
-const R2D={Officina:'Tagliando',Carrozziere:'Carrozzeria',Gommista:'Gomme',Revisione:'Revisione',Assicurazione:'Assicurazione',Bollo:'Bollo'};
-// Sezione facoltativa «Ricordami la prossima scadenza» (solo per le spese nuove)
+// Sezione «Ricordami la prossima scadenza» (solo per le spese nuove): la scadenza ha la stessa categoria della spesa
 function nextDeadline(f,vid){
   const box=document.createElement('div');box.className='nx';
   box.innerHTML=`<label class="tgl">Ricordami la prossima scadenza<input type="checkbox" name="nx_on"></label>
-  <div class="nxf" hidden><label>Tipo di scadenza<select name="nx_type">${DT.map(t=>`<option>${t}</option>`).join('')}</select></label>
-  <label>Scade il<input type="date" name="nx_date"></label>
+  <div class="nxf" hidden><label>Scade il<input type="date" name="nx_date"></label>
   <label>Si ripete ogni (mesi, vuoto = una tantum)<input type="number" name="nx_rep" step="any" min="0"></label><small class="hint"></small></div>`;
   f.querySelector('.act').before(box);
   const E=f.elements,sec=box.querySelector('.nxf'),h=box.querySelector('.hint');
-  const ex=()=>S.d.find(d=>d.vehicle_id==vid&&d.type==E.nx_type.value);
-  const calc=()=>{E.nx_rep.value=REP[E.nx_type.value];E.nx_date.value=E.date.value&&REP[E.nx_type.value]?addM(E.date.value,REP[E.nx_type.value]):'';hint()};
-  const hint=()=>{const d=ex();h.textContent=d?`Aggiorna la scadenza «${d.type}» esistente (ora ${it(d.due_date)}).`:'Verrà aggiunta una nuova scadenza.'};
-  E.nx_on.onchange=()=>{sec.hidden=!E.nx_on.checked;E.nx_date.required=E.nx_on.checked;if(E.nx_on.checked&&!E.nx_date.value)calc()};
-  E.type.addEventListener('change',()=>{if(R2D[E.type.value])E.nx_type.value=R2D[E.type.value];calc()});
-  E.nx_type.onchange=calc;E.date.addEventListener('change',calc);E.nx_rep.oninput=hint;
-  E.nx_type.value=R2D[E.type.value]||'Altro';
+  const calc=()=>{const r=REP[E.type.value];E.nx_rep.value=r;E.nx_date.value=E.date.value&&r?addM(E.date.value,r):'';hint()};
+  const hint=()=>{const d=S.d.find(d=>d.vehicle_id==vid&&d.type==E.type.value);h.textContent=d?`Aggiorna la scadenza «${d.type}» esistente (ora ${it(d.due_date)}).`:`Verrà aggiunta una nuova scadenza «${E.type.value}».`};
+  const show=()=>{sec.hidden=!E.nx_on.checked;E.nx_date.required=E.nx_on.checked};
+  E.nx_on.onchange=()=>{show();if(E.nx_on.checked&&!E.nx_date.value)calc()};
+  E.type.addEventListener('change',()=>{E.nx_on.checked=AUTO_NEXT.includes(E.type.value);show();calc()});
+  E.date.addEventListener('change',calc);
+  E.nx_on.checked=AUTO_NEXT.includes(E.type.value);show();calc();
 }
 const rForm=(x={})=>{const vid=x.vehicle_id||S.cur;
-  return form(x.id?'Modifica spesa':'Nuova spesa',[{n:'date',l:'Data di effettuazione',t:'date',r:1},{n:'type',l:'Tipo',o:RT},{n:'description',l:'Cosa è stato fatto'},{n:'cost',l:'Costo (€)',t:'number'},{n:'place',l:'Dove / compagnia (facoltativo)',dl:placeDL()},{n:'km',l:'Km',t:'number'},{n:'files',l:'Allega fattura (PDF o foto, facoltativo)',t:'file'}],
+  return form(x.id?'Modifica spesa':'Nuova spesa',[{n:'date',l:'Data di effettuazione',t:'date',r:1},{n:'type',l:'Categoria',o:CAT},{n:'description',l:'Cosa è stato fatto'},{n:'cost',l:'Costo (€)',t:'number'},{n:'place',l:'Dove / compagnia (facoltativo)',dl:placeDL()},{n:'km',l:'Km',t:'number'},{n:'files',l:'Allega fattura (PDF o foto, facoltativo)',t:'file'}],
   x.id?{...x,place:pName(x.place_id)}:{date:today()},async (o,fl)=>{
-    const nx=o.nx_on?{type:o.nx_type,due_date:o.nx_date,repeat_months:o.nx_rep}:null;['nx_on','nx_type','nx_date','nx_rep'].forEach(k=>delete o[k]);
+    const nx=o.nx_on?{type:o.type,due_date:o.nx_date,repeat_months:o.nx_rep}:null;['nx_on','nx_date','nx_rep'].forEach(k=>delete o[k]);
     o.vehicle_id=vid;o.place_id=await placeId(o.place,o.type);delete o.place;let id=x.id;
     if(id)await api('PUT','records/'+id,o);else id=(await api('POST','records',o)).id;await up('records',id,fl);
     if(nx){const d=S.d.find(d=>d.vehicle_id==vid&&d.type==nx.type),b={...nx,place_id:o.place_id};
@@ -261,7 +262,7 @@ const rForm=(x={})=>{const vid=x.vehicle_id||S.cur;
   x.id&&(()=>del('records',x.id,'Eliminare questa spesa?')))};
 const renew=x=>form('Rinnovo: '+x.type,[{n:'date',l:'Data di effettuazione',t:'date',r:1},{n:'cost',l:'Costo (€)',t:'number'},{n:'description',l:'Note'},{n:'place',l:'Dove (facoltativo)',dl:placeDL()},{n:'files',l:'Allega fattura (PDF o foto, facoltativo)',t:'file'}],{date:today(),place:pName(x.place_id)},async (o,fl)=>{
   const pid=await placeId(o.place,x.type);
-  const r=await api('POST','records',{vehicle_id:x.vehicle_id,type:REC[x.type]||x.type,description:o.description||x.type,cost:o.cost,date:o.date,place_id:pid});await up('records',r.id,fl);
+  const r=await api('POST','records',{vehicle_id:x.vehicle_id,type:x.type,description:o.description||x.type,cost:o.cost,date:o.date,place_id:pid});await up('records',r.id,fl);
   if(x.repeat_months)await api('PUT','deadlines/'+x.id,{due_date:addM(x.due_date,x.repeat_months),place_id:pid});else await api('DELETE','deadlines/'+x.id);
   load()},f=>wirePlace(f,()=>x.type));
 const eur=v=>(+v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
@@ -307,7 +308,7 @@ async function restoreZip(input){
 const MONTHS='GFMAMGLASOND',eur0=v=>Math.round(v).toLocaleString('it-IT')+' €';
 const go=p=>{S.page=p;render();scrollTo(0,0)};
 const IC={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',dead:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',hist:'<path d="M4 6h16M4 12h16M4 18h10"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
-function nav(){$('#nav').innerHTML=[['home','Panoramica'],['dead','Scadenze'],['hist','Storico'],['set','Impostazioni']].map(([k,l])=>`<button class="${(S.page||'home')==k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${l}</span></button>`).join('')}
+function nav(){$('#nav').innerHTML=[['home','Panoramica'],['dead','Scadenze'],['hist','Spese'],['set','Impostazioni']].map(([k,l])=>`<button class="${(S.page||'home')==k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${l}</span></button>`).join('')}
 function settings(A){
   const c=(S.set.accent||DEF_ACCENT).toLowerCase(),n=id=>S.r.filter(r=>r.place_id==id).length+S.d.filter(r=>r.place_id==id).length;
   A.innerHTML=`<div class="card"><div class="sec"><h2>Colore d’accento</h2></div>
@@ -345,7 +346,7 @@ function deadDash(act){
 const rRow=x=>`<div class="row"><div class="m">${it(x.date)}</div><div><div class="t">${esc(x.type)}${x.description?' · '+esc(x.description):''}</div><div class="m">${[pName(x.place_id),x.cost&&eur(x.cost),x.km&&(+x.km).toLocaleString('it-IT')+' km'].filter(Boolean).map(esc).join(' · ')}</div>${att('records',x.id)}</div><div class="acts"><button class="g" onclick="rForm(find('r',${x.id}))">Modifica</button></div></div>`;
 function render(){
   nav();const A=$('#app'),pg=S.page||'home';
-  // Floating button «+»: veicolo in Panoramica, scadenza in Scadenze, spesa in Storico
+  // Floating button «+»: veicolo in Panoramica, scadenza in Scadenze, spesa in Spese
   const fab=$('#fab'),fl=pg==='dead'?'Aggiungi scadenza':pg==='hist'?'Aggiungi spesa':'Aggiungi veicolo';
   fab.hidden=!(pg==='home'||(pg==='dead'&&S.v.some(x=>!sold(x)))||(pg==='hist'&&!S.sl&&!!find('v',S.cur)));fab.title=fl;fab.setAttribute('aria-label',fl);
   if(pg==='set')return settings(A);
@@ -361,7 +362,7 @@ function render(){
   const R=S.r.filter(x=>x.vehicle_id==S.cur).sort((a,b)=>b.date.localeCompare(a.date));
   const Y=new Date().getFullYear(),RY=R.filter(x=>x.date.startsWith(Y)),tot=sum(R),yt=sum(RY);
   let body;
-  if(pg==='hist')body=`<div class="sec"><h2>Storico</h2></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'spesa':'spese'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessuna spesa registrata.</div>'}</div>`;
+  if(pg==='hist')body=`<div class="sec"><h2>Spese</h2></div><div class="card">${tot?`<p class="sum">Totale <b>${eur(tot)}</b>${RY.length?` · ${Y}: <b>${eur(yt)}</b> in ${RY.length} ${RY.length==1?'spesa':'spese'}`:''}</p>`:''}${R.length?R.map(rRow).join(''):'<div class="empty">Nessuna spesa registrata.</div>'}</div>`;
   else{
     const meta=[v.notes,v.purchase_date&&'Acquistato il '+it(v.purchase_date)].filter(Boolean).map(esc).concat(v.sale_date?[`<b class="sale">Venduto il ${it(v.sale_date)}</b>`]:[]).join(' · ');
     
@@ -384,8 +385,8 @@ function render(){
     const CC=['var(--accent)','color-mix(in srgb,var(--accent) 68%,#fff)','color-mix(in srgb,var(--accent) 42%,#fff)','color-mix(in srgb,var(--accent) 24%,#fff)','var(--mute)'];
     let ac=0;const stops=cats.map(([k,q],i)=>{const a=ac/yt*100;ac+=q;return `${CC[i]} ${a}% ${ac/yt*100}%`}).join(',');
     
-    body=`<div class="card"><div class="head"><div><h2 class="vname ${v.sale_date?'sold':''}">${esc(v.name)}</h2><p class="plate">${v.plate?`${plateTag(v.plate)}`:''}${meta?`<span>${meta}</span>`:''}</p></div><div><button class="g" onclick="vForm(find('v',${v.id}))">Modifica</button><button class="g" onclick="del('vehicles',${v.id},'Eliminare il veicolo con scadenze e storico?')">Elimina</button></div></div>
-    <div class="stats"><div class="stat"><small>Spesi nel ${Y}</small><b>${eur0(yt)}</b></div><div class="stat"><small>Totale storico · ${R.length} ${R.length==1?'voce':'voci'}</small><b>${eur0(tot)}</b></div></div></div>
+    body=`<div class="card"><div class="head"><div><h2 class="vname ${v.sale_date?'sold':''}">${esc(v.name)}</h2><p class="plate">${v.plate?`${plateTag(v.plate)}`:''}${meta?`<span>${meta}</span>`:''}</p></div><div><button class="g" onclick="vForm(find('v',${v.id}))">Modifica</button><button class="g" onclick="del('vehicles',${v.id},'Eliminare il veicolo con scadenze e spese?')">Elimina</button></div></div>
+    <div class="stats"><div class="stat"><small>Spesi nel ${Y}</small><b>${eur0(yt)}</b></div><div class="stat"><small>Totale spese · ${R.length} ${R.length==1?'voce':'voci'}</small><b>${eur0(tot)}</b></div></div></div>
     
     ${ox ? `<div class="next overdue">
       <div class="nl">
